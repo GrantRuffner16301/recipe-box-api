@@ -29,23 +29,29 @@ CREATE TABLE recipes (
 """
 import sqlite3
 import os, jwt
-from flask import Flask, g, jsonify, request
+from flask import Flask, g, jsonify, current_app, request
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
+from app.config import DevelopmentConfig, TestingConfig, ProductionConfig
 
 
 load_dotenv()
 JWT_SECRET = os.getenv("JWT_SECRET")
 print("DEBUG JWT_SECRET =", JWT_SECRET)
 
-DATABASE = "recipes.db"
+
 ph = PasswordHasher()
 
-def create_app():
+def create_app(config_name="development"):
     app = Flask(__name__)
-    app.config["DATABASE"] = DATABASE
+    config_map = {
+        "development": DevelopmentConfig,
+        "testing": TestingConfig,
+        "production": ProductionConfig,
+    }
+    app.config.from_object(config_map[config_name])
     
     @app.get("/health")
     def health_check():
@@ -563,7 +569,7 @@ def create_app():
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DATABASE)
+        g.db = sqlite3.connect(current_app.config["DATABASE"])
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
