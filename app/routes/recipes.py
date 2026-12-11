@@ -76,7 +76,7 @@ def get_recipe(recipe_id):
             "message": "Please log in again."
         }), 401
 
-    if recipe.user_id != user_id and role != "admin":
+    if recipe.user.id != user_id and role != "admin":
         return jsonify({
             "error": "forbidden",
             "message": "This recipe is private and belongs to another user."
@@ -141,7 +141,7 @@ def update_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
 
     if (
-        recipe.user_id != g.user_id 
+        recipe.user.id != g.user_id 
         and g.role != "admin"
     ):
         return jsonify({"error": "forbidden",
@@ -181,7 +181,7 @@ def delete_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
 
     if (
-        recipe.user_id != g.user_id 
+        recipe.user.id != g.user_id 
         and g.role != "admin"
     ):
         return jsonify({

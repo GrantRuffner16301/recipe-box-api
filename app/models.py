@@ -11,6 +11,7 @@ class User(db.Model):
     role = db.Column(db.String, nullable=False, default="user", server_default=text("'user'"))
     failed_logins = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
     locked_until = db.Column(db.String)
+    recipes = db.relationship("Recipe", back_populates="user")
 
 
 class Recipe(db.Model):
@@ -22,3 +23,4 @@ class Recipe(db.Model):
     instructions = db.Column(db.String)
     is_public = db.Column(db.Integer, nullable=False, default=1, server_default=text("1"))
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    user = db.relationship("User", back_populates="recipes")

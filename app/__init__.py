@@ -2,9 +2,9 @@ from dotenv import load_dotenv
 load_dotenv()
 import jwt
 from flask import Flask, g, jsonify, current_app, request
-from app.config import DevelopmentConfig, TestingConfig, ProductionConfig
+from app.config import DevelopmentConfig, TestingConfig, MigrationConfig, ProductionConfig
 from flask_jwt_extended import JWTManager
-from app.extensions import db
+from app.extensions import db, migrate
 
 jwt_manager = JWTManager()
 
@@ -13,13 +13,15 @@ def create_app(config_name="development", testing=None):
     config_map = {
         "development": DevelopmentConfig,
         "testing": TestingConfig,
-        "production": ProductionConfig,
+        "migration": MigrationConfig,
+         "production": ProductionConfig
     }
     app.config.from_object(config_map[config_name])
     if testing is not None:
         app.config.update(testing)
     jwt_manager.init_app(app)
     db.init_app(app)
+    migrate.init_app(app, db)
     
 
     @app.get("/health")

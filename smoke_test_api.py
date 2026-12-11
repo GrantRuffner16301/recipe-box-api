@@ -2,8 +2,7 @@ from uuid import uuid4
 
 from app import create_app
 
-
-app = create_app("testing")
+app = create_app("development")
 client = app.test_client()
 suffix = uuid4().hex
 user = {
