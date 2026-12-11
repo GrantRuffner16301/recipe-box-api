@@ -3,5 +3,6 @@
         "appcontext",
         "dotenv",
         "lastrowid"
-    ]
+    ],
+    "python.terminal.useEnvFile": true
 }

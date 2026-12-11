@@ -1,0 +1,54 @@
+from flask import Blueprint, jsonify, request
+from ..services.auth_service import login, register
+
+auth_bp = Blueprint("auth", __name__)
+
+@auth_bp.route("/register", methods=["POST"])
+def register_user():
+    data = request.get_json()
+
+    username = data.get("username")
+    email = data.get("email")
+    password = data.get("password")
+
+    result = register(username, email, password)
+
+    if result is None:
+        return jsonify({
+            "error": "User already exists"
+        }), 400
+
+    return jsonify(result), 201
+
+@auth_bp.post("/login")
+def login_route():
+    data = request.get_json(silent=True) or {}
+
+    username = data.get("username")
+    password = data.get("password")
+
+    missing_fields = []
+
+    if not username:
+        missing_fields.append("username")
+
+    if not password:
+        missing_fields.append("password")
+
+    if missing_fields:
+        return jsonify({
+            "error": "Missing required fields",
+            "fields": missing_fields
+        }), 400
+
+    result = login(username, password)
+
+    if result is None:
+        return jsonify({
+            "error": "bad credentials"
+        }), 401
+
+    if result.get("locked"):
+        return jsonify(result), 423
+
+    return jsonify(result), 200

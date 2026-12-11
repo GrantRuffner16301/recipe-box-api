@@ -1,18 +1,39 @@
+import os
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _database_path(env_name, default_name):
+    path = os.getenv(env_name, default_name)
+    if not os.path.isabs(path):
+        path = os.path.join(BASE_DIR, path)
+    return path
+
+
+def _sqlite_uri(database_path):
+    return f"sqlite:///{database_path}"
+
+
 class Config:
+    JWT_SECRET = os.getenv("JWT_SECRET", "development-secret")
+    JWT_SECRET_KEY = JWT_SECRET
     DEBUG = False
     TESTING = False
 
 class DevelopmentConfig(Config):
-    DATABASE = "recipes_dev.db"
+    DATABASE_PATH = _database_path("DATABASE_PATH", "instance/recipes_dev.db")
+    SQLALCHEMY_DATABASE_URI = _sqlite_uri(DATABASE_PATH)
     DEBUG = True
     TESTING = False
 
 class TestingConfig(Config):
-    DATABASE = "recipes_test.db"
+    DATABASE_PATH = _database_path("TEST_DATABASE_PATH", "instance/recipes_test.db")
+    SQLALCHEMY_DATABASE_URI = _sqlite_uri(DATABASE_PATH)
     DEBUG = False
     TESTING = True
 
 class ProductionConfig(Config):
-    DATABASE = "recipes_prod.db"
+    DATABASE_PATH = _database_path("DATABASE_PATH", "instance/recipes_prod.db")
+    SQLALCHEMY_DATABASE_URI = _sqlite_uri(DATABASE_PATH)
     DEBUG = False
     TESTING = False
