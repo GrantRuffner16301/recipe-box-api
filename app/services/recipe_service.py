@@ -34,6 +34,7 @@ def get_my_recipes(user_id):
             "instructions": recipe.instructions,
             "is_public": bool(recipe.is_public),
             "user_id": recipe.user_id,
+            "skill_level": recipe.skill_level,
         }
         for recipe in recipes
     ]
@@ -55,5 +56,6 @@ def recipe_to_dict(recipe: Recipe) -> dict[str, int | str | bool | None]:
         "ingredients": recipe.ingredients,
         "instructions": recipe.instructions,
         "is_public": bool(recipe.is_public),
+        "skill_level": recipe.skill_level,
     }
     

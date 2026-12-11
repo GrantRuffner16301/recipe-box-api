@@ -7,9 +7,10 @@ __pycache__/
 *.pyc
 
 # Local databases - every clone builds its own
-*.db
+*.db*
 
 # Secrets - never commit these
 .env
 
-
+# Migration changes
+migrations/versions/*.*

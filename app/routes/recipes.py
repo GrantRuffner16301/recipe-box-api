@@ -121,6 +121,7 @@ def create_recipe():
         instructions=data.get("instructions", ""),
         is_public=1 if data.get("is_public", True) else 0,
         user_id=user_id,
+        skill_level=data.get("skill_level", ""),
     )
     db.session.add(recipe)
     try:
@@ -161,6 +162,9 @@ def update_recipe(recipe_id):
 
     if "is_public" in data:
         recipe.is_public = 1 if data["is_public"] else 0
+
+    if "skill_level" in data:
+        recipe.skill_level = data["skill_level"]
 
     if not any(column in data for column in ("title", "ingredients", "instructions", "is_public")):
         return jsonify({"error": "nothing to update"}), 400

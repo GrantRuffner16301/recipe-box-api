@@ -18,7 +18,7 @@ def create_app(config_name="development", testing=None):
     }
     app.config.from_object(config_map[config_name])
     if testing is not None:
-        app.config.update(testing)
+        app.config.update("development")
     jwt_manager.init_app(app)
     db.init_app(app)
     migrate.init_app(app, db)
