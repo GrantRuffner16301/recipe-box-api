@@ -1,6 +1,53 @@
 
 from sqlalchemy import or_
-from app.models import Recipe, User
+from sqlalchemy.exc import IntegrityError
+from app.extensions import cache, db
+from app.models import Favorite, Recipe, User
+
+
+def _favorites_count_cache_key(recipe_id: int) -> str:
+    return f"favorites_count:{recipe_id}"
+
+
+def get_favorites_count(recipe_id: int) -> int:
+    cache_key = _favorites_count_cache_key(recipe_id)
+    cached_count = cache.get(cache_key)
+    if cached_count is not None:
+        return cached_count
+
+    count = Favorite.query.filter_by(recipe_id=recipe_id).count()
+    cache.set(cache_key, count, timeout=45)
+    return count
+
+
+def invalidate_favorites_count(recipe_id: int) -> None:
+    cache.delete(_favorites_count_cache_key(recipe_id))
+
+
+def add_favorite(user_id: int, recipe_id: int) -> tuple[Favorite, bool]:
+    favorite = Favorite.query.filter_by(
+        user_id=user_id,
+        recipe_id=recipe_id,
+    ).first()
+    if favorite is not None:
+        return favorite, False
+
+    favorite = Favorite(user_id=user_id, recipe_id=recipe_id)
+    db.session.add(favorite)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        favorite = Favorite.query.filter_by(
+            user_id=user_id,
+            recipe_id=recipe_id,
+        ).first()
+        if favorite is None:
+            raise
+        return favorite, False
+
+    invalidate_favorites_count(recipe_id)
+    return favorite, True
 
 
 def get_visible_recipes_for_user(user):

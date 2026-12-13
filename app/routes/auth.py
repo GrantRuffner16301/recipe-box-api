@@ -1,8 +1,10 @@
 from flask import Blueprint, jsonify, request
 from ..services.auth_service import login, register
+from app.extensions import limiter
 
 auth_bp = Blueprint("auth", __name__)
 
+@limiter.limit("5 per minute")
 @auth_bp.route("/register", methods=["POST"])
 def register_user():
     data = request.get_json()
@@ -20,6 +22,7 @@ def register_user():
 
     return jsonify(result), 201
 
+@limiter.limit("5 per minute")
 @auth_bp.post("/login")
 def login_route():
     data = request.get_json(silent=True) or {}

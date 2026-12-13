@@ -46,6 +46,37 @@ assert recipe_response.status_code == 201, recipe_response.get_json()
 recipe_id = recipe_response.get_json()["id"]
 print("POST /recipes:", recipe_response.status_code)
 
+favorites_count_response = client.get(
+    f"/recipes/{recipe_id}/favorites_count",
+)
+assert favorites_count_response.status_code == 200, favorites_count_response.get_json()
+assert favorites_count_response.get_json()["favorites_count"] == 0
+print("GET /recipes/<id>/favorites_count:", favorites_count_response.status_code)
+
+favorite_response = client.post(
+    f"/recipes/{recipe_id}/favorite",
+    headers=auth_headers,
+)
+assert favorite_response.status_code == 201, favorite_response.get_json()
+assert favorite_response.get_json()["recipe_id"] == recipe_id
+print("POST /recipes/<id>/favorite:", favorite_response.status_code)
+
+favorites_count_response = client.get(
+    f"/recipes/{recipe_id}/favorites_count",
+)
+assert favorites_count_response.status_code == 200, favorites_count_response.get_json()
+assert favorites_count_response.get_json()["favorites_count"] == 1
+
+duplicate_favorite_response = client.post(
+    f"/recipes/{recipe_id}/favorite",
+    headers=auth_headers,
+)
+assert duplicate_favorite_response.status_code == 409, duplicate_favorite_response.get_json()
+print("POST /recipes/<id>/favorite (duplicate):", duplicate_favorite_response.status_code)
+assert client.get(
+    f"/recipes/{recipe_id}/favorites_count",
+).get_json()["favorites_count"] == 1
+
 unauthorized_response = client.get("/my-recipes")
 assert unauthorized_response.status_code == 401, unauthorized_response.get_json()
 

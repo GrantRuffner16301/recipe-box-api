@@ -1,15 +1,23 @@
+
 from flask import Blueprint, request, jsonify, current_app, g
-from ..services.recipe_service import get_my_recipes, get_visible_recipes_for_user, recipe_to_dict
+from ..services.recipe_service import (
+    add_favorite,
+    get_favorites_count,
+    invalidate_favorites_count,
+    get_my_recipes,
+    get_visible_recipes_for_user,
+    recipe_to_dict,
+)
 from app.extensions import db
 from app.models import Recipe
 from sqlalchemy.exc import IntegrityError
 import jwt
-
+from app.extensions import cache
 
 recipes_bp = Blueprint("recipes", __name__)
 my_recipes_bp = Blueprint("my_recipes", __name__)
 
-
+@cache.cached(timeout=30, key_prefix="recipes_list")
 @recipes_bp.get("")
 def list_recipes():
     user = {
@@ -82,7 +90,37 @@ def get_recipe(recipe_id):
             "message": "This recipe is private and belongs to another user."
         }), 403
 
+    cache.delete("recipes_list")
     return jsonify(recipe_data), 200
+
+
+@recipes_bp.get("/<int:recipe_id>/favorites_count")
+def favorites_count(recipe_id):
+    recipe = Recipe.query.filter_by(id=recipe_id).first()
+    if recipe is None:
+        return jsonify({"error": "recipe not found"}), 404
+
+    return jsonify({
+        "recipe_id": recipe_id,
+        "favorites_count": get_favorites_count(recipe_id),
+    }), 200
+
+
+@recipes_bp.post("/<int:recipe_id>/favorite")
+def favorite_recipe(recipe_id):
+    recipe = Recipe.query.filter_by(id=recipe_id).first()
+    if recipe is None:
+        return jsonify({"error": "recipe not found"}), 404
+
+    favorite, created = add_favorite(g.user_id, recipe_id)
+    if not created:
+        return jsonify({"error": "recipe already a favorite"}), 409
+
+    return jsonify({
+        "id": favorite.id,
+        "user_id": favorite.user_id,
+        "recipe_id": favorite.recipe_id,
+    }), 201
 
 
 @recipes_bp.post("")
@@ -131,7 +169,7 @@ def create_recipe():
         return jsonify(
             {"error": "a recipe with that title already exists"}
         ), 409
-
+        cache.delete("recipes_list")
     return jsonify(recipe_to_dict(recipe)), 201
 
 @recipes_bp.patch("/<int:recipe_id>")
@@ -166,7 +204,10 @@ def update_recipe(recipe_id):
     if "skill_level" in data:
         recipe.skill_level = data["skill_level"]
 
-    if not any(column in data for column in ("title", "ingredients", "instructions", "is_public")):
+    if not any(
+        column in data
+        for column in ("title", "ingredients", "instructions", "is_public", "skill_level")
+    ):
         return jsonify({"error": "nothing to update"}), 400
 
     try:
@@ -174,8 +215,8 @@ def update_recipe(recipe_id):
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "a recipe with that title already exists"}), 409
-
-    return jsonify(recipe_to_dict(recipe))
+    cache.delete("recipes_list")
+    return jsonify(recipe_to_dict(recipe)), 200
 
 @recipes_bp.delete("/<int:recipe_id>")
 def delete_recipe(recipe_id):
@@ -197,6 +238,8 @@ def delete_recipe(recipe_id):
 
     db.session.delete(recipe)
     db.session.commit()
+    cache.delete("recipes_list")
+    invalidate_favorites_count(recipe_id)
 
     return jsonify({
         "message": "recipe deleted"

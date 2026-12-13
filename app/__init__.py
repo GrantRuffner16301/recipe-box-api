@@ -1,15 +1,19 @@
 from dotenv import load_dotenv
 load_dotenv()
 import jwt
-from flask import Flask, g, jsonify, current_app, request
+from flask import Flask, app, g, jsonify, current_app, request
 from app.config import DevelopmentConfig, TestingConfig, MigrationConfig, ProductionConfig
 from flask_jwt_extended import JWTManager
-from app.extensions import db, migrate
+from app.extensions import cache, db, migrate, limiter
 
 jwt_manager = JWTManager()
 
 def create_app(config_name="development", testing=None):
     app = Flask(__name__)
+    app.config["CACHE_TYPE"] = "SimpleCache"
+    app.config["CACHE_DEFAULT_TIMEOUT"] = 300
+    app.config["RATELIMIT_STORAGE_URI"] = "memory://"
+    
     config_map = {
         "development": DevelopmentConfig,
         "testing": TestingConfig,
@@ -22,6 +26,8 @@ def create_app(config_name="development", testing=None):
     jwt_manager.init_app(app)
     db.init_app(app)
     migrate.init_app(app, db)
+    cache.init_app(app)
+    limiter.init_app(app)
     
 
     @app.get("/health")
