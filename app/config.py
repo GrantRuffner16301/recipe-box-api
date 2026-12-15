@@ -17,6 +17,11 @@ def _sqlite_uri(database_path):
 class Config:
     JWT_SECRET = os.getenv("JWT_SECRET", "development-secret")
     JWT_SECRET_KEY = JWT_SECRET
+    RECIPE_SEED_USER_ID = int(os.getenv("RECIPE_SEED_USER_ID", "1"))
+    SLOW_SERVICE_URL = os.getenv(
+        "SLOW_SERVICE_URL",
+        "http://127.0.0.1:5002",
+    )
     DEBUG = False
     TESTING = False
 
@@ -45,3 +50,5 @@ class ProductionConfig(Config):
     SQLALCHEMY_DATABASE_URI = _sqlite_uri(DATABASE_PATH)
     DEBUG = False
     TESTING = False
+    
+    

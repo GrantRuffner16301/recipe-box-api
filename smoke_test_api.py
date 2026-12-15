@@ -1,9 +1,12 @@
 from uuid import uuid4
 
 from app import create_app
+from user_app import create_app as create_user_app
 
-app = create_app("development")
+app = create_app("testing")
 client = app.test_client()
+user_app = create_user_app("testing")
+user_client = user_app.test_client()
 suffix = uuid4().hex
 user = {
     "username": f"smoke_{suffix}",
@@ -11,11 +14,11 @@ user = {
     "password": "test-password-123",
 }
 
-register_response = client.post("/register", json=user)
+register_response = user_client.post("/register", json=user)
 assert register_response.status_code == 201, register_response.get_json()
 print("POST /register:", register_response.status_code)
 
-login_response = client.post(
+login_response = user_client.post(
     "/login",
     json={"username": user["username"], "password": user["password"]},
 )
@@ -116,4 +119,5 @@ print("DELETE /recipes/<id>:", delete_response.status_code)
 
 missing_recipe_response = client.get(f"/recipes/{recipe_id}")
 assert missing_recipe_response.status_code == 404, missing_recipe_response.get_json()
-print("Database:", app.config["DATABASE_PATH"])
+print("Recipe database:", app.config["DATABASE_PATH"])
+print("User database:", user_app.config["DATABASE_PATH"])

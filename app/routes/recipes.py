@@ -1,3 +1,4 @@
+import time
 
 from flask import Blueprint, request, jsonify, current_app, g
 from ..services.recipe_service import (
@@ -13,6 +14,8 @@ from app.models import Recipe
 from sqlalchemy.exc import IntegrityError
 import jwt
 from app.extensions import cache
+import asyncio
+import httpx
 
 recipes_bp = Blueprint("recipes", __name__)
 my_recipes_bp = Blueprint("my_recipes", __name__)
@@ -84,7 +87,7 @@ def get_recipe(recipe_id):
             "message": "Please log in again."
         }), 401
 
-    if recipe.user.id != user_id and role != "admin":
+    if recipe.user_id != user_id and role != "admin":
         return jsonify({
             "error": "forbidden",
             "message": "This recipe is private and belongs to another user."
@@ -180,7 +183,7 @@ def update_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
 
     if (
-        recipe.user.id != g.user_id 
+        recipe.user_id != g.user_id
         and g.role != "admin"
     ):
         return jsonify({"error": "forbidden",
@@ -226,7 +229,7 @@ def delete_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
 
     if (
-        recipe.user.id != g.user_id 
+        recipe.user_id != g.user_id
         and g.role != "admin"
     ):
         return jsonify({
@@ -245,3 +248,77 @@ def delete_recipe(recipe_id):
         "message": "recipe deleted"
     }), 200
 
+@recipes_bp.get("/async-test")
+async def async_test():
+    base_url = current_app.config["SLOW_SERVICE_URL"]
+
+    start = time.perf_counter()
+    recipe = Recipe.query.all()
+
+    async with httpx.AsyncClient() as client:
+        responses = await asyncio.gather(
+            client.get(f"{base_url}/nutrition/eggs"),
+            client.get(f"{base_url}/nutrition/milk"),
+            client.get(f"{base_url}/nutrition/bread"),
+        )
+        
+    elapsed = round(time.perf_counter() - start, 3)
+
+    return jsonify({
+        "status_codes": [response.status_code for response in responses],
+        "elapsed_seconds": elapsed
+    })
+    
+    
+    #  time curl http://127.0.0.1:5000/recipes/async-test
+
+
+async def fetch_nutrition(client, base_url, label, ingredient):
+    start = time.perf_counter()
+
+    try:
+        response = await asyncio.wait_for(
+            client.get(f"{base_url}/nutrition/{ingredient}"),
+            timeout=1.01
+        )
+
+        elapsed = round(time.perf_counter() - start, 3)
+        print(f"{label}: {response.status_code}")
+        
+        return {
+            label: {
+                "ingredient": ingredient,
+                "status": response.status_code,
+                "elapsed_seconds": elapsed
+            }
+        }
+
+    except (asyncio.TimeoutError, httpx.ConnectError):
+        elapsed = round(time.perf_counter() - start, 3)
+        print(f"{label}: Timed Out or Unavailable")
+        
+        return {
+            label: {
+                "ingredient": ingredient,
+                "status": "Timed Out or Unavailable",
+                "elapsed_seconds": elapsed
+            }
+        }
+
+@recipes_bp.get("/bulk")
+async def bulk():
+    base_url = current_app.config["SLOW_SERVICE_URL"]
+    start = time.perf_counter()
+    
+    async with httpx.AsyncClient() as client:
+        results = await asyncio.gather(
+            fetch_nutrition(client, base_url, "Request 1", "milk"),
+            fetch_nutrition(client, base_url, "Request 2", "eggs"),
+            fetch_nutrition(client, base_url, "Request 3", "bread"),
+        )
+    total_elapsed = round(time.perf_counter() - start, 3)
+
+    return jsonify({
+    "total_elapsed_seconds": total_elapsed,
+    "results": results
+    }),200

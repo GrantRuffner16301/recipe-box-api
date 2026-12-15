@@ -1,26 +1,13 @@
-from argon2 import PasswordHasher
 from app import create_app
 from app.extensions import db
-from app.models import Recipe, User
-
-ph = PasswordHasher()
+from app.models import Recipe
 
 app = create_app("development")
 
 with app.app_context():
     db.create_all()
     database_path = app.config["DATABASE_PATH"]
-    admin = User.query.filter_by(username="admin").first()
-
-    if admin is None:
-        admin = User(
-            username="admin",
-            email="admin@example.com",
-            password_hash=ph.hash("password1234"),
-            role="admin",
-        )
-        db.session.add(admin)
-        db.session.flush()
+    seed_user_id = int(app.config.get("RECIPE_SEED_USER_ID", 1))
 
     recipes = [
         ("Spaghetti", "Pasta, Sauce", "Boil pasta and add sauce.", 1, "Easy"),
@@ -38,7 +25,7 @@ with app.app_context():
     for title, ingredients, instructions, is_public, skill_level in recipes:
         existing_recipe = Recipe.query.filter_by(
             title=title,
-            user_id=admin.id,
+            user_id=seed_user_id,
         ).first()
         if existing_recipe is None:
             db.session.add(
@@ -47,11 +34,11 @@ with app.app_context():
                     ingredients=ingredients,
                     instructions=instructions,
                     is_public=is_public,
-                    user_id=admin.id,
+                    user_id=seed_user_id,
                     skill_level=skill_level,
                 )
             )
 
     db.session.commit()
 
-print(f"{database_path} initialized there is 1 admin user, the username and password is: admin password1234 and 5 public and 5 non public recipes. You Should change the admin user and password to something secure because these are default values <only>.")
+print(f"{database_path} initialized with 10 sample recipes.")

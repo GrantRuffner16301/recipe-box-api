@@ -2,7 +2,7 @@
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from app.extensions import cache, db
-from app.models import Favorite, Recipe, User
+from app.models import Favorite, Recipe
 
 
 def _favorites_count_cache_key(recipe_id: int) -> str:
@@ -67,11 +67,12 @@ def get_visible_recipes_for_user(user):
     )
 
 def get_my_recipes(user_id):
-    user = User.query.filter_by(id=user_id).first()
-    if user is None:
-        return []
-
-    recipes = get_recipes_for_user(user)
+    recipes = (
+        Recipe.query
+        .filter_by(user_id=user_id)
+        .order_by(Recipe.id.desc())
+        .all()
+    )
 
     return [
         {
@@ -86,16 +87,6 @@ def get_my_recipes(user_id):
         for recipe in recipes
     ]
 
-def get_recipes_for_user(user):
-    """
-    Return all recipes belonging to a user.
-    """
-    return sorted(
-        user.recipes,
-        key=lambda recipe: recipe.id,
-        reverse=True
-    )
-    
 def recipe_to_dict(recipe: Recipe) -> dict[str, int | str | bool | None]:
     return {
         "id": recipe.id,

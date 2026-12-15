@@ -1,12 +1,9 @@
 from dotenv import load_dotenv
 load_dotenv()
 import jwt
-from flask import Flask, app, g, jsonify, current_app, request
+from flask import Flask, g, jsonify, current_app, request
 from app.config import DevelopmentConfig, TestingConfig, MigrationConfig, ProductionConfig
-from flask_jwt_extended import JWTManager
 from app.extensions import cache, db, migrate, limiter
-
-jwt_manager = JWTManager()
 
 def create_app(config_name="development", testing=None):
     app = Flask(__name__)
@@ -23,7 +20,6 @@ def create_app(config_name="development", testing=None):
     app.config.from_object(config_map[config_name])
     if testing is not None:
         app.config.update("development")
-    jwt_manager.init_app(app)
     db.init_app(app)
     migrate.init_app(app, db)
     cache.init_app(app)
@@ -41,10 +37,7 @@ def create_app(config_name="development", testing=None):
 
         if (
             path in ("/", "/health")
-            or (path == "/login" and method == "POST")
-            or (path == "/register" and method == "POST")
             or (path.startswith("/recipes") and method == "GET")
-            or (path.startswith("/register") and method == "POST")
             ):
 
             return
@@ -84,10 +77,5 @@ def create_app(config_name="development", testing=None):
         url_prefix="/my-recipes"
     )
 
-    from app.routes.auth import auth_bp
-    app.register_blueprint(
-        auth_bp,
-        url_prefix="/"
-    )
     return app
 
